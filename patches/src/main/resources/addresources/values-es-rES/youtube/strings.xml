@@ -1858,8 +1858,8 @@ La grabación automática es opcional. Se detiene en modo incógnito o cuando ca
   <string name="morphe_live_chat_translate_max_length_no_limit">Sin límite</string>
 
   <!-- interaction.swipecontrols.swipeControlsPatch: fling to PC -->
-  <string name="morphe_fling_to_pc_title">Deslizar hacia arriba para enviar al PC</string>
-  <string name="morphe_fling_to_pc_summary">Desliza hacia arriba sobre el reproductor para ver el vídeo en el PC con FlingPC, desde el mismo segundo. En el móvil se abre un panel para controlarlo</string>
+  <string name="morphe_fling_to_pc_title">Deslizar hacia arriba para enviar al PC o a la TV</string>
+  <string name="morphe_fling_to_pc_summary">Desliza hacia arriba sobre el reproductor para ver el vídeo en el PC o en la TV LG, desde el mismo segundo. En el móvil se abre un panel para controlarlo</string>
   <string name="morphe_fling_to_pc_key_title">Clave del PC</string>
   <string name="morphe_fling_to_pc_key_summary">La clave que muestra el icono de FlingPC en la bandeja del PC</string>
   <string name="morphe_fling_to_pc_host_title">Dirección del PC</string>
@@ -1882,7 +1882,20 @@ La grabación automática es opcional. Se detiene en modo incógnito o cuando ca
   <string name="morphe_fling_to_pc_volume">Volumen del PC</string>
   <string name="morphe_fling_to_pc_minimize">Minimizar</string>
   <string name="morphe_fling_to_pc_live">En directo</string>
+  <string name="morphe_fling_to_pc_destination_title">Enviar a</string>
+  <string name="morphe_fling_to_pc_destination_entry_1">PC con FlingPC</string>
+  <string name="morphe_fling_to_pc_destination_entry_2">TV LG (webOS)</string>
+  <string name="morphe_fling_to_pc_tv_host_title">Dirección de la TV LG</string>
+  <string name="morphe_fling_to_pc_tv_host_summary">IP de la TV en la Wi-Fi, por ejemplo 192.168.0.41. La primera vez, acepta el móvil en la TV. En la TV, adelantar, atrasar y la barra de tiempo vuelven a abrir el vídeo, y tarda unos segundos</string>
+  <string name="morphe_fling_to_pc_drag_tv">↑ Enviar a la TV</string>
+  <string name="morphe_fling_to_pc_tv_name">TV LG</string>
+  <string name="morphe_fling_to_pc_tv_no_host">Pon la IP de la TV en Ajustes de Morphe, Controles deslizantes</string>
+  <string name="morphe_fling_to_pc_tv_accept">Acepta la conexión en la TV con el mando</string>
+  <string name="morphe_fling_to_pc_tv_rejected">La TV no ha aceptado el móvil. Desliza otra vez y acéptalo en la TV</string>
+  <string name="morphe_fling_to_pc_tv_not_found">No se puede conectar con la TV en %s. Comprueba que está encendida y en la misma Wi-Fi</string>
+  <string name="morphe_fling_to_pc_tv_error">La TV no ha podido abrir el vídeo: %s</string>
+  <string name="morphe_fling_to_pc_command_failed">La orden no ha llegado a %s</string>
   <string name="morphe_fling_to_pc_closed">Quitado del PC</string>
-  <string name="morphe_fling_to_pc_disconnected">Se ha perdido la conexión con el PC</string>
+  <string name="morphe_fling_to_pc_disconnected">Se ha perdido la conexión con %s</string>
   <string name="morphe_fling_to_pc_back_other">En el móvil hay otro vídeo abierto. Se ha quitado del PC</string>
 </resources>

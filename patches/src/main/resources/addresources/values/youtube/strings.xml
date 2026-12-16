@@ -2030,8 +2030,8 @@ Automatic recording is optional. It stops in incognito or when the account chang
     <string name="morphe_live_chat_translate_max_length_no_limit">No limit</string>
 
     <!-- interaction.swipecontrols.swipeControlsPatch: fling to PC -->
-    <string name="morphe_fling_to_pc_title">Swipe up to send to PC</string>
-    <string name="morphe_fling_to_pc_summary">Swipe up on the player to play the video on a computer running FlingPC, from the same second. A panel opens on the phone to control it</string>
+    <string name="morphe_fling_to_pc_title">Swipe up to send to PC or TV</string>
+    <string name="morphe_fling_to_pc_summary">Swipe up on the player to play the video on the PC or the LG TV, from the same second. A panel opens on the phone to control it</string>
     <string name="morphe_fling_to_pc_key_title">PC pairing key</string>
     <string name="morphe_fling_to_pc_key_summary">The key shown by the FlingPC tray icon on the computer</string>
     <string name="morphe_fling_to_pc_host_title">PC address</string>
@@ -2054,7 +2054,20 @@ Automatic recording is optional. It stops in incognito or when the account chang
     <string name="morphe_fling_to_pc_volume">PC volume</string>
     <string name="morphe_fling_to_pc_minimize">Minimize</string>
     <string name="morphe_fling_to_pc_live">Live</string>
+    <string name="morphe_fling_to_pc_destination_title">Send to</string>
+    <string name="morphe_fling_to_pc_destination_entry_1">PC with FlingPC</string>
+    <string name="morphe_fling_to_pc_destination_entry_2">LG TV (webOS)</string>
+    <string name="morphe_fling_to_pc_tv_host_title">LG TV address</string>
+    <string name="morphe_fling_to_pc_tv_host_summary">IP of the TV on the Wi-Fi, for example 192.168.0.41. The first time, accept the phone on the TV. On the TV, back, forward and the time bar reopen the video, which takes a few seconds</string>
+    <string name="morphe_fling_to_pc_drag_tv">↑ Send to TV</string>
+    <string name="morphe_fling_to_pc_tv_name">LG TV</string>
+    <string name="morphe_fling_to_pc_tv_no_host">Set the IP of the TV in Morphe settings, Swipe controls</string>
+    <string name="morphe_fling_to_pc_tv_accept">Accept the connection on the TV with the remote</string>
+    <string name="morphe_fling_to_pc_tv_rejected">The TV did not accept the phone. Swipe again and accept it on the TV</string>
+    <string name="morphe_fling_to_pc_tv_not_found">Cannot reach the TV at %s. Check that it is on and on the same Wi-Fi</string>
+    <string name="morphe_fling_to_pc_tv_error">The TV could not open the video: %s</string>
+    <string name="morphe_fling_to_pc_command_failed">The command did not reach %s</string>
     <string name="morphe_fling_to_pc_closed">Removed from the PC</string>
-    <string name="morphe_fling_to_pc_disconnected">Lost the connection with the PC</string>
+    <string name="morphe_fling_to_pc_disconnected">Lost the connection with %s</string>
     <string name="morphe_fling_to_pc_back_other">The phone has another video open. The video was removed from the PC</string>
 </resources>

@@ -159,8 +159,10 @@ private val swipeControlsResourcePatch = patch {
 
         PreferenceScreen.SWIPE_CONTROLS.addPreferences(
             SwitchPreference("morphe_fling_to_pc", summary = true),
+            ListPreference("morphe_fling_to_pc_destination"),
             TextPreference("morphe_fling_to_pc_key", inputType = InputType.TEXT_CAP_CHARACTERS),
             TextPreference("morphe_fling_to_pc_host"),
+            TextPreference("morphe_fling_to_pc_tv_host"),
             SwitchPreference("morphe_fling_to_pc_pause", summary = true)
         )
 

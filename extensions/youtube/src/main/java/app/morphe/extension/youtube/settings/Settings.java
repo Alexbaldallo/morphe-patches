@@ -102,6 +102,7 @@ import app.morphe.extension.youtube.patches.voiceovertranslation.VoiceOverTransl
 import app.morphe.extension.youtube.patches.voiceovertranslation.VoiceOverTranslationPatch.OpenRouterServiceAvailability;
 import app.morphe.extension.youtube.sponsorblock.SponsorBlockSettings;
 import app.morphe.extension.youtube.sponsorblock.YouTubeSponsorBlockConfig;
+import app.morphe.extension.youtube.swipecontrols.flingtopc.FlingToPcController;
 import app.morphe.extension.youtube.swipecontrols.SwipeControlsConfigurationProvider.AnySwipeZoneAvailability;
 import app.morphe.extension.youtube.swipecontrols.SwipeControlsConfigurationProvider.SideSwipeZonesAvailability;
 import app.morphe.extension.youtube.swipecontrols.SwipeControlsConfigurationProvider.SwipeActionAvailability;
@@ -816,6 +817,10 @@ public class Settings extends SharedYouTubeSettings {
     public static final StringSetting FLING_TO_PC_KEY = new StringSetting("morphe_fling_to_pc_key", "", false, parent(FLING_TO_PC));
     public static final StringSetting FLING_TO_PC_HOST = new StringSetting("morphe_fling_to_pc_host", "", false, parent(FLING_TO_PC));
     public static final BooleanSetting FLING_TO_PC_PAUSE = new BooleanSetting("morphe_fling_to_pc_pause", TRUE, false, parent(FLING_TO_PC));
+    public static final EnumSetting<FlingToPcController.Destination> FLING_TO_PC_DESTINATION = new EnumSetting<>("morphe_fling_to_pc_destination", FlingToPcController.Destination.PC, false, parent(FLING_TO_PC));
+    public static final StringSetting FLING_TO_PC_TV_HOST = new StringSetting("morphe_fling_to_pc_tv_host", "", false, parent(FLING_TO_PC));
+    /** Given by the TV once the user accepts the phone. Not shown in the settings. */
+    public static final StringSetting FLING_TO_PC_TV_CLIENT_KEY = new StringSetting("morphe_fling_to_pc_tv_client_key", "");
 
     // Niconico comments
     public static final BooleanSetting NICONICO_COMMENTS = new BooleanSetting("morphe_niconico_comments", FALSE, true);

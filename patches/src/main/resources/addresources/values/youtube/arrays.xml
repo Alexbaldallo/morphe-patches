@@ -1259,4 +1259,13 @@
         <item>FIT_SEEKBAR</item>
         <item>ORIGINAL</item>
     </string-array>
+    <!-- interaction.swipecontrols.swipeControlsPatch: fling to PC -->
+    <string-array name="morphe_fling_to_pc_destination_entries">
+        <item>@string/morphe_fling_to_pc_destination_entry_1</item>
+        <item>@string/morphe_fling_to_pc_destination_entry_2</item>
+    </string-array>
+    <string-array name="morphe_fling_to_pc_destination_entry_values">
+        <item>PC</item>
+        <item>LG_TV</item>
+    </string-array>
 </resources>

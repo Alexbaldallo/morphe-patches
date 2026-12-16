@@ -54,7 +54,6 @@ import org.json.JSONObject;
 
 import java.io.InputStream;
 import java.net.HttpURLConnection;
-import java.net.InetSocketAddress;
 import java.net.URL;
 
 import app.morphe.extension.shared.Logger;
@@ -62,25 +61,23 @@ import app.morphe.extension.shared.Utils;
 import app.morphe.extension.youtube.patches.VideoInformation;
 
 /**
- * Remote for the video playing on the computer, shown inside the app.
+ * Remote for the video playing on the computer or the LG TV, shown inside the app.
  * <p>
- * A panel rises from the bottom of the screen once the computer accepts the video. It is a view
+ * A panel rises from the bottom of the screen once the {@link RemoteTarget} accepts the video. It is a view
  * on top of the activity, like the card of the swipe, not a window of its own. It has play and
- * pause, a seek bar, 10 seconds back and forward, the volume of the computer, continue on the
+ * pause, a seek bar when the target knows the time, back and forward, its volume, continue on the
  * phone and remove from the PC. While the panel is open the volume keys of the phone change the
- * volume of the computer. Dragging the panel down, the back button or a touch outside shrink it
+ * volume of the target. Dragging the panel down, the back button or a touch outside shrink it
  * to a small chip that floats over the app and opens the panel again. The state is read from the
- * computer every few seconds, so the panel follows what happens there.
+ * target every few seconds, so the panel follows what happens there.
  */
 public final class FlingToPcRemote {
 
-    private static final double SKIP_SECONDS = 10;
     private static final long POLL_INTERVAL_MS = 2500;
     private static final long TICK_INTERVAL_MS = 500;
     /** About 10 seconds without answers. */
     private static final int MAX_FAILED_POLLS = 4;
-    private static final int VOLUME_KEY_STEP = 5;
-    /** The state of the computer does not move a control the user has just moved. */
+    /** The state of the target does not move a control the user has just moved. */
     private static final long LOCAL_CHANGE_HOLD_MS = 1500;
     private static final int SEEK_BAR_MAX = 10000;
     private static final float SCRIM_ALPHA = 0.55f;
@@ -104,9 +101,7 @@ public final class FlingToPcRemote {
     private final Activity activity;
     private final Context themed;
     private final float density;
-    private final InetSocketAddress computer;
-    private final String computerName;
-    private final String key;
+    private final RemoteTarget target;
     private final String videoId;
     private final String title;
     private final boolean live;
@@ -141,6 +136,7 @@ public final class FlingToPcRemote {
     private SeekBar seekBar;
     private TextView positionText;
     private TextView durationText;
+    private View timeRow;
     private SeekBar volumeBar;
     private TextView volumeText;
     private boolean seekBarTracking;
@@ -156,20 +152,20 @@ public final class FlingToPcRemote {
     };
 
     /**
-     * Opens the remote for a video the computer accepted. Replaces the previous remote.
+     * Opens the remote for a video the target accepted. Replaces the previous remote.
      *
      * @param seconds  Time the video was sent at.
      * @param duration Length of the video in seconds, or 0 if not known.
      */
-    public static void start(Activity activity, FlingToPcClient.Reply reply, String key, String videoId,
+    public static void start(Activity activity, RemoteTarget target, String videoId,
                              String title, double seconds, double duration, boolean live) {
         try {
             stopCurrent();
-            current = new FlingToPcRemote(activity, reply, key, videoId, title, seconds, duration, live);
+            current = new FlingToPcRemote(activity, target, videoId, title, seconds, duration, live);
             current.begin();
         } catch (Exception ex) {
             Logger.printInfo(() -> "Could not show the FlingPC remote", ex);
-            // Shown whatever the debug settings are, the video is already playing on the computer.
+            // Shown whatever the debug settings are, the video is already playing on the target.
             Utils.showToastLong("FlingPC: " + ex);
             if (current != null) current.release();
         }
@@ -199,7 +195,7 @@ public final class FlingToPcRemote {
 
     /**
      * @return Whether the open panel used the key: the volume keys change the volume of the
-     *         computer and the back key shrinks the panel.
+     *         target and the back key shrinks the panel.
      */
     public static boolean onKeyEvent(KeyEvent event) {
         FlingToPcRemote remote = current;
@@ -208,8 +204,8 @@ public final class FlingToPcRemote {
         final int keyCode = event.getKeyCode();
         if (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
             if (event.getAction() == KeyEvent.ACTION_DOWN) {
-                remote.setVolume(remote.volume
-                        + (keyCode == KeyEvent.KEYCODE_VOLUME_UP ? VOLUME_KEY_STEP : -VOLUME_KEY_STEP), true);
+                final int step = remote.target.getVolumeStep();
+                remote.setVolume(remote.volume + (keyCode == KeyEvent.KEYCODE_VOLUME_UP ? step : -step), true);
             }
             return true;
         }
@@ -220,15 +216,13 @@ public final class FlingToPcRemote {
         return false;
     }
 
-    private FlingToPcRemote(Activity activity, FlingToPcClient.Reply reply, String key, String videoId,
+    private FlingToPcRemote(Activity activity, RemoteTarget target, String videoId,
                             String title, double seconds, double duration, boolean live) {
         this.activity = activity;
         // The app theme can be light. The panel is always dark, like the player.
         this.themed = new ContextThemeWrapper(activity, android.R.style.Theme_DeviceDefault);
         this.density = activity.getResources().getDisplayMetrics().density;
-        this.computer = reply.address;
-        this.computerName = reply.name;
-        this.key = key;
+        this.target = target;
         this.videoId = videoId;
         this.title = title == null || title.isEmpty() ? "YouTube" : title;
         this.live = live;
@@ -258,11 +252,31 @@ public final class FlingToPcRemote {
     }
 
     private void seekTo(double seconds) {
-        double target = Math.max(0, seconds);
-        if (duration > 0) target = Math.min(target, Math.max(0, duration - 1));
-        position = target;
+        double time = Math.max(0, seconds);
+        if (duration > 0) time = Math.min(time, Math.max(0, duration - 1));
+        position = time;
         positionAt = seekedAt = SystemClock.elapsedRealtime();
-        send("seek", extras("t", target));
+        send("seek", extras("t", time));
+        updatePanel();
+    }
+
+    /**
+     * Back or forward by the step of the target. A target that cannot jump to a time gets a
+     * relative move.
+     *
+     * @param direction -1 or 1.
+     */
+    private void skip(int direction) {
+        final double step = direction * target.getSkipSeconds();
+        if (target.canSeekTo()) {
+            seekTo(currentPosition() + step);
+            return;
+        }
+        double estimate = Math.max(0, currentPosition() + step);
+        if (duration > 0) estimate = Math.min(estimate, Math.max(0, duration - 1));
+        position = estimate;
+        positionAt = seekedAt = SystemClock.elapsedRealtime();
+        send("seek_rel", extras("d", step));
         updatePanel();
     }
 
@@ -291,7 +305,7 @@ public final class FlingToPcRemote {
     }
 
     /**
-     * Removes the video from the computer and goes on with it on the phone, at the same time.
+     * Removes the video from the target and goes on with it on the phone, at the same time.
      */
     private void continueOnPhone() {
         final double seconds = currentPosition();
@@ -311,17 +325,17 @@ public final class FlingToPcRemote {
     }
 
     private void send(String command, @Nullable JSONObject extras) {
-        // A command still goes out after release, the computer must get "close".
-        FlingToPcClient.command(computer, key, command, extras, (reply, failure, detail) -> {
+        // A command still goes out after release, the target must get "close".
+        target.command(command, extras, (reply, failure, detail) -> {
             if (released) return;
             if (failure == null) {
                 failedPolls = 0;
                 if (reply != null && reply.state != null) applyState(reply.state);
             } else if (failure == FlingToPcClient.Failure.BAD_KEY) {
-                Utils.showToastLong(str("morphe_fling_to_pc_bad_key"));
+                Utils.showToastLong(str("morphe_fling_to_pc_disconnected", target.getName()));
                 release();
             } else {
-                Utils.showToastShort(str("morphe_fling_to_pc_not_found"));
+                Utils.showToastShort(str("morphe_fling_to_pc_command_failed", target.getName()));
             }
         });
     }
@@ -332,13 +346,13 @@ public final class FlingToPcRemote {
             release();
             return;
         }
-        FlingToPcClient.command(computer, key, "status", null, (reply, failure, detail) -> {
+        target.command("status", null, (reply, failure, detail) -> {
             if (released) return;
             if (failure == null) {
                 failedPolls = 0;
                 if (reply != null && reply.state != null) applyState(reply.state);
             } else if (failure == FlingToPcClient.Failure.BAD_KEY || ++failedPolls >= MAX_FAILED_POLLS) {
-                Utils.showToastLong(str("morphe_fling_to_pc_disconnected"));
+                Utils.showToastLong(str("morphe_fling_to_pc_disconnected", target.getName()));
                 release();
                 return;
             }
@@ -347,11 +361,11 @@ public final class FlingToPcRemote {
     }
 
     /**
-     * @param state State sent by the computer, see protocol.js of FlingPC.
+     * @param state State sent by the target, see {@link RemoteTarget}.
      */
     private void applyState(JSONObject state) {
         if (!state.optBoolean("open")) {
-            // Closed on the computer, with Esc or its close button.
+            // Closed on the target, for example with Esc on the computer or Back on the TV.
             release();
             return;
         }
@@ -359,7 +373,8 @@ public final class FlingToPcRemote {
 
         playing = state.optBoolean("playing", playing);
         buffering = state.optBoolean("buffering", false);
-        if (now - seekedAt > LOCAL_CHANGE_HOLD_MS) {
+        // The TV does not tell the time: the panel keeps counting from what it knows.
+        if (state.has("t") && now - seekedAt > LOCAL_CHANGE_HOLD_MS) {
             position = state.optDouble("t", position);
             positionAt = now;
         }
@@ -389,6 +404,7 @@ public final class FlingToPcRemote {
         if (current == this) current = null;
         removeChip();
         hidePanel(null);
+        target.release();
     }
 
     // endregion
@@ -424,7 +440,7 @@ public final class FlingToPcRemote {
     }
 
     /**
-     * Shrinks the panel to the floating chip. The video keeps playing on the computer.
+     * Shrinks the panel to the floating chip. The video keeps playing on the target.
      */
     private void minimize() {
         if (!panelShowing || released) return;
@@ -510,7 +526,8 @@ public final class FlingToPcRemote {
 
     private void updateProgressViews() {
         if (!panelShowing) return;
-        final boolean seekable = !live && duration > 0;
+        timeRow.setVisibility(target.canSeekTo() ? View.VISIBLE : View.GONE);
+        final boolean seekable = !live && duration > 0 && target.canSeekTo();
         seekBar.setVisibility(seekable ? View.VISIBLE : View.GONE);
         durationText.setVisibility(seekable ? View.VISIBLE : View.INVISIBLE);
         if (live) {
@@ -563,7 +580,7 @@ public final class FlingToPcRemote {
         handleParams.bottomMargin = dp(12);
         panel.addView(handle, handleParams);
 
-        // Thumbnail, title and computer.
+        // Thumbnail, title and target.
         LinearLayout header = new LinearLayout(themed);
         header.setGravity(Gravity.CENTER_VERTICAL);
         thumbnailView = new ImageView(themed);
@@ -586,7 +603,7 @@ public final class FlingToPcRemote {
         titleView.setMaxLines(2);
         titleView.setEllipsize(TextUtils.TruncateAt.END);
         texts.addView(titleView);
-        TextView computerView = text(str("morphe_fling_to_pc_sent", computerName), 13, COLOR_TEXT_SECONDARY, false);
+        TextView computerView = text(str("morphe_fling_to_pc_sent", target.getName()), 13, COLOR_TEXT_SECONDARY, false);
         computerView.setSingleLine(true);
         computerView.setEllipsize(TextUtils.TruncateAt.END);
         computerView.setPadding(0, dp(2), 0, 0);
@@ -631,15 +648,17 @@ public final class FlingToPcRemote {
         durationText.setGravity(Gravity.END);
         times.addView(positionText, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         times.addView(durationText, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        timeRow = times;
         panel.addView(times, rowParams(dp(6)));
 
         // Back 10 s, play or pause, forward 10 s.
         LinearLayout controls = new LinearLayout(themed);
         controls.setGravity(Gravity.CENTER);
-        TextView rewind = skipButton("−10", "morphe_fling_to_pc_rewind");
-        rewind.setOnClickListener(v -> seekTo(currentPosition() - SKIP_SECONDS));
-        TextView forward = skipButton("+10", "morphe_fling_to_pc_forward");
-        forward.setOnClickListener(v -> seekTo(currentPosition() + SKIP_SECONDS));
+        final long skip = Math.round(target.getSkipSeconds());
+        TextView rewind = skipButton("−" + skip, "morphe_fling_to_pc_rewind");
+        rewind.setOnClickListener(v -> skip(-1));
+        TextView forward = skipButton("+" + skip, "morphe_fling_to_pc_forward");
+        forward.setOnClickListener(v -> skip(1));
         playButton = iconButton(IconDrawable.PAUSE, COLOR_PANEL, Color.WHITE, dp(64), dp(18),
                 "morphe_fling_to_pc_play_pause");
         playButton.setOnClickListener(v -> togglePlaying());
@@ -654,7 +673,7 @@ public final class FlingToPcRemote {
         }
         panel.addView(controls, rowParams(dp(8)));
 
-        // Volume of the computer.
+        // Volume of the target.
         LinearLayout volumeRow = new LinearLayout(themed);
         volumeRow.setGravity(Gravity.CENTER_VERTICAL);
         ImageView speaker = new ImageView(themed);
@@ -820,13 +839,13 @@ public final class FlingToPcRemote {
         ImageView icon = new ImageView(themed);
         icon.setImageDrawable(new IconDrawable(IconDrawable.MONITOR, COLOR_ACCENT));
         view.addView(icon, new LinearLayout.LayoutParams(dp(20), dp(20)));
-        TextView name = text(computerName, 13, COLOR_TEXT, true);
+        TextView name = text(target.getName(), 13, COLOR_TEXT, true);
         name.setSingleLine(true);
         name.setEllipsize(TextUtils.TruncateAt.END);
         name.setMaxWidth(dp(120));
         name.setPadding(dp(6), 0, 0, 0);
         view.addView(name);
-        view.setContentDescription(str("morphe_fling_to_pc_sent", computerName));
+        view.setContentDescription(str("morphe_fling_to_pc_sent", target.getName()));
 
         view.setOnClickListener(v -> showPanel());
         final int touchSlop = ViewConfiguration.get(activity).getScaledTouchSlop();

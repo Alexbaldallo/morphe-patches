@@ -61,6 +61,12 @@ import app.morphe.extension.youtube.swipecontrols.misc.Point;
  */
 public final class FlingToPcController {
 
+    /** Where the swipe sends the video. */
+    public enum Destination {
+        PC,
+        LG_TV
+    }
+
     private enum State {
         /** Waiting for a touch on the player. */
         IDLE,
@@ -333,7 +339,7 @@ public final class FlingToPcController {
         if (nowArmed != armed) {
             armed = nowArmed;
             if (cardLabel != null) {
-                cardLabel.setText(str(armed ? "morphe_fling_to_pc_release" : "morphe_fling_to_pc_drag"));
+                cardLabel.setText(armed ? str("morphe_fling_to_pc_release") : dragLabel());
             }
             if (armed) haptic(HapticFeedbackConstants.CONTEXT_CLICK);
         }
@@ -345,44 +351,63 @@ public final class FlingToPcController {
 
     private void flyAwayAndSend(float velocityY) {
         final String videoId = VideoInformation.getVideoId();
+        final Destination destination = Settings.FLING_TO_PC_DESTINATION.get();
         final String key = Settings.FLING_TO_PC_KEY.get().trim();
+        final String tvHost = Settings.FLING_TO_PC_TV_HOST.get().trim();
 
         if (videoId == null || videoId.isEmpty()) {
             settleBack();
             Utils.showToastShort(str("morphe_fling_to_pc_no_video"));
             return;
         }
-        if (key.isEmpty()) {
+        if (destination == Destination.PC && key.isEmpty()) {
             settleBack();
             Utils.showToastLong(str("morphe_fling_to_pc_no_key"));
+            return;
+        }
+        if (destination == Destination.LG_TV && tvHost.isEmpty()) {
+            settleBack();
+            Utils.showToastLong(str("morphe_fling_to_pc_tv_no_host"));
             return;
         }
 
         final double seconds = Math.max(0, VideoInformation.getVideoTime()) / 1000.0;
         final boolean live = VideoInformation.isLiveStream();
         final String title = VideoInformation.getVideoTitle();
-
         final double videoLength = Math.max(0, VideoInformation.getVideoLength()) / 1000.0;
 
-        FlingToPcClient.play(videoId, seconds, live, title, Settings.FLING_TO_PC_HOST.get(), key,
-                (reply, failure, detail) -> {
-                    if (failure == null && reply != null) {
-                        if (Settings.FLING_TO_PC_PAUSE.get()) {
-                            FlingToPcClient.pauseLocalPlayback(host);
+        if (destination == Destination.LG_TV) {
+            LgTvClient tv = LgTvClient.get(tvHost, str("morphe_fling_to_pc_tv_name"),
+                    Settings.FLING_TO_PC_TV_CLIENT_KEY::get,
+                    clientKey -> Utils.runOnMainThread(() -> Settings.FLING_TO_PC_TV_CLIENT_KEY.save(clientKey)));
+            tv.play(videoId, seconds, live,
+                    () -> Utils.showToastLong(str("morphe_fling_to_pc_tv_accept")),
+                    (reply, failure, detail) -> {
+                        if (failure == null && reply != null) {
+                            onAccepted(reply.name, tv, videoId, title, seconds, videoLength, live);
+                        } else if (failure == FlingToPcClient.Failure.BAD_KEY) {
+                            Utils.showToastLong(str("morphe_fling_to_pc_tv_rejected"));
+                        } else if (failure == FlingToPcClient.Failure.NOT_FOUND) {
+                            Utils.showToastLong(str("morphe_fling_to_pc_tv_not_found", tvHost));
+                        } else {
+                            Utils.showToastLong(str("morphe_fling_to_pc_tv_error", detail));
                         }
-                        haptic(HapticFeedbackConstants.LONG_PRESS);
-                        Utils.showToastShort(str("morphe_fling_to_pc_sent", reply.name));
-                        // The panel rises once the card has left the screen.
-                        Utils.runOnMainThreadDelayed(() -> FlingToPcRemote.start(host, reply, key,
-                                videoId, title, seconds, videoLength, live), 250);
-                    } else if (failure == FlingToPcClient.Failure.BAD_KEY) {
-                        Utils.showToastLong(str("morphe_fling_to_pc_bad_key"));
-                    } else if (failure == FlingToPcClient.Failure.NETWORK) {
-                        Utils.showToastLong(str("morphe_fling_to_pc_network_error", detail));
-                    } else {
-                        Utils.showToastLong(str("morphe_fling_to_pc_not_found"));
-                    }
-                });
+                    });
+        } else {
+            FlingToPcClient.play(videoId, seconds, live, title, Settings.FLING_TO_PC_HOST.get(), key,
+                    (reply, failure, detail) -> {
+                        if (failure == null && reply != null) {
+                            onAccepted(reply.name, new RemoteTarget.Pc(reply, key),
+                                    videoId, title, seconds, videoLength, live);
+                        } else if (failure == FlingToPcClient.Failure.BAD_KEY) {
+                            Utils.showToastLong(str("morphe_fling_to_pc_bad_key"));
+                        } else if (failure == FlingToPcClient.Failure.NETWORK) {
+                            Utils.showToastLong(str("morphe_fling_to_pc_network_error", detail));
+                        } else {
+                            Utils.showToastLong(str("morphe_fling_to_pc_not_found"));
+                        }
+                    });
+        }
 
         state = State.SETTLING;
         flying = true;
@@ -428,6 +453,21 @@ public final class FlingToPcController {
             }
         });
         animator.start();
+    }
+
+    /**
+     * The PC or the TV plays the video: pause it on the phone and open the panel.
+     */
+    private void onAccepted(String name, RemoteTarget target, String videoId, String title,
+                            double seconds, double videoLength, boolean live) {
+        if (Settings.FLING_TO_PC_PAUSE.get()) {
+            FlingToPcClient.pauseLocalPlayback(host);
+        }
+        haptic(HapticFeedbackConstants.LONG_PRESS);
+        Utils.showToastShort(str("morphe_fling_to_pc_sent", name));
+        // The panel rises once the card has left the screen.
+        Utils.runOnMainThreadDelayed(() -> FlingToPcRemote.start(host, target,
+                videoId, title, seconds, videoLength, live), 250);
     }
 
     private void settleBack() {
@@ -518,7 +558,7 @@ public final class FlingToPcController {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         TextView label = new TextView(host);
-        label.setText(str("morphe_fling_to_pc_drag"));
+        label.setText(dragLabel());
         label.setTextColor(Color.WHITE);
         label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         label.setTypeface(Typeface.DEFAULT_BOLD);
@@ -617,6 +657,11 @@ public final class FlingToPcController {
     // endregion
 
     // region Helpers
+
+    private static String dragLabel() {
+        return str(Settings.FLING_TO_PC_DESTINATION.get() == Destination.LG_TV
+                ? "morphe_fling_to_pc_drag_tv" : "morphe_fling_to_pc_drag");
+    }
 
     @Nullable
     private View findPlayerView() {
